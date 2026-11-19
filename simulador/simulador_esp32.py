@@ -14,6 +14,8 @@ Só usa a biblioteca padrão do Python 3.
 Uso:
     python3 simulador_esp32.py            # versão principal (Wi-Fi do roteador), porta 8080
     python3 simulador_esp32.py --ap       # versão AP (ESP32 cria a própria rede)
+    python3 simulador_esp32.py --mdns     # versão mDNS (acesso por http://esp32-led.local:8080/)
+                                          #   precisa de: pip install zeroconf
     python3 simulador_esp32.py 80         # porta 80 (pode exigir sudo/admin)
 """
 
@@ -21,6 +23,8 @@ import os
 import socket
 import sys
 import time
+
+NOME_MDNS = "esp32-led"
 
 PINO_LED = 2
 TIMEOUT_CLIENTE_S = 2.0
@@ -97,7 +101,29 @@ def enviar_404(cliente):
     cliente.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 
 
-def configurar_sistema(porta, modo_ap):
+def iniciar_mdns(ip, porta):
+    """Anuncia esp32-led.local na rede, como o MDNS.begin() do ESP32."""
+    try:
+        from zeroconf import ServiceInfo, Zeroconf
+    except ImportError:
+        serial("mDNS indisponivel: instale com  pip install zeroconf")
+        serial("(o simulador continua funcionando pelo IP)")
+        return None
+    info = ServiceInfo(
+        "_http._tcp.local.",
+        f"{NOME_MDNS}._http._tcp.local.",
+        addresses=[socket.inet_aton(ip)],
+        port=porta,
+        server=f"{NOME_MDNS}.local.",
+    )
+    zc = Zeroconf()
+    zc.register_service(info)
+    zc._info_mdns = info
+    serial(f"mDNS ativo: http://{NOME_MDNS}.local/")
+    return zc
+
+
+def configurar_sistema(porta, modo_ap, modo_mdns=False):
     """ETAPA 1 - CONFIGURAÇÃO (equivale ao setup())."""
     serial("Serial iniciada em 115200 bps (simulada)")
     serial(f"GPIO {PINO_LED} configurado como SAIDA")
@@ -120,6 +146,7 @@ def configurar_sistema(porta, modo_ap):
         ip = ip_local()
         serial("\nWi-Fi conectado")
         serial(f"Endereco IP: {ip}")
+    zc = iniciar_mdns(ip, porta) if modo_mdns else None
 
     servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -127,10 +154,13 @@ def configurar_sistema(porta, modo_ap):
     servidor.listen(4)
     serial(f"Servidor HTTP iniciado na porta {porta}\n")
     serial(f"  Neste computador:  http://localhost:{porta}/")
+    if zc:
+        serial(f"  Por nome (mDNS):   http://{NOME_MDNS}.local:{porta}/")
     if not modo_ap:
         serial(f"  Celular na rede:   http://{ip}:{porta}/")
     serial("  Ctrl+C encerra.\n")
-    return servidor, ip
+    nome_exibido = f"{NOME_MDNS}.local" if modo_mdns else ip
+    return servidor, nome_exibido, zc
 
 
 def executar_controle(servidor, ip):
@@ -185,10 +215,11 @@ def executar_controle(servidor, ip):
 def main():
     args = sys.argv[1:]
     modo_ap = "--ap" in args
+    modo_mdns = "--mdns" in args
     numeros = [a for a in args if a.isdigit()]
     porta = int(numeros[0]) if numeros else 8080
     try:
-        servidor, ip = configurar_sistema(porta, modo_ap)
+        servidor, ip, zc = configurar_sistema(porta, modo_ap, modo_mdns)
     except PermissionError:
         serial(f"\nSem permissao para usar a porta {porta}. Rode sem argumentos (usa 8080).")
         sys.exit(1)
@@ -201,6 +232,9 @@ def main():
         serial("\nSimulador encerrado.")
     finally:
         servidor.close()
+        if zc:
+            zc.unregister_service(zc._info_mdns)
+            zc.close()
 
 
 if __name__ == "__main__":

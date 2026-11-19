@@ -31,8 +31,10 @@ As contribuições do trabalho são:
 - uma página web com botões e o estado atual do LED, no lugar dos links
   de texto do programa original;
 
-- uma versão alternativa em que o ESP32 cria a própria rede Wi-Fi (modo
-  ponto de acesso), dispensando roteador e senha;
+- duas versões alternativas: uma com mDNS, acessada pelo nome
+  esp32-led.local sem precisar do IP, e outra em que o ESP32 cria a
+  própria rede Wi-Fi (modo ponto de acesso), dispensando roteador e
+  senha;
 
 - um simulador em Python que reproduz o algoritmo no computador e
   permite testar a aplicação sem a placa.
@@ -62,21 +64,32 @@ fase antes de gravar a placa.
 Ligação do LED externo: GPIO 2 → resistor → terminal positivo (perna
 longa) do LED; terminal negativo no GND.
 
+A Figura 1 mostra a montagem completa na protoboard. O ESP32 fica sobre
+o canal central, e os fios saem da fileira j, a única livre nas colunas
+ocupadas pela placa.
+
+<img src="relatorio_media/media/image1.png"
+alt="Montagem do LED na protoboard com o ESP32" />
+
+*Figura 1 – Montagem na protoboard: fio laranja do D2 (j6) ao resistor
+(g22–g26), LED com a perna longa em i26 e a curta em i27, e fios pretos
+até a trilha GND.*
+
 ### 2.2 Softwares
 
-| Software                                                | Uso                                                    |
-|---------------------------------------------------------|--------------------------------------------------------|
-| Arduino IDE 2 com o pacote "esp32 by Espressif Systems" | Edição, compilação e gravação do firmware              |
-| Biblioteca WiFi.h (inclusa no pacote)                   | Conexão Wi-Fi e servidor TCP na porta 80               |
-| Monitor Serial (115200 bps)                             | Exibe o IP, as requisições recebidas e o estado do LED |
-| Visual Studio Code e Python 3                           | Execução do simulador simulador_esp32.py               |
-| Navegador web (Chrome, Firefox, Safari)                 | Interface de controle                                  |
+| Software                                                | Uso                                                                                                                         |
+|---------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| Arduino IDE 2 com o pacote "esp32 by Espressif Systems" | Edição, compilação e gravação do firmware                                                                                   |
+| Biblioteca WiFi.h (inclusa no pacote)                   | Conexão Wi-Fi e servidor TCP na porta 80; na versão mDNS, também a biblioteca ESPmDNS.h, que anuncia o nome esp32-led.local |
+| Monitor Serial (115200 bps)                             | Exibe o IP, as requisições recebidas e o estado do LED                                                                      |
+| Visual Studio Code e Python 3                           | Execução do simulador simulador_esp32.py                                                                                    |
+| Navegador web (Chrome, Firefox, Safari)                 | Interface de controle                                                                                                       |
 
 ### 2.3 Arquitetura da aplicação
 
 A aplicação segue o modelo cliente-servidor. O navegador é o cliente; o
 ESP32 é o servidor HTTP na porta TCP 80 e controla o LED pelo GPIO 2. A
-Figura 1 mostra os dois modos de rede implementados.
+Figura 2 mostra os modos de rede implementados.
 
 - **Versão principal (modo estação, STA):** o ESP32 conecta-se ao
   roteador com o nome e a senha da rede definidos no código. O IP é
@@ -87,14 +100,22 @@ Figura 1 mostra os dois modos de rede implementados.
   192.168.4.1. Não há roteador nem credenciais de rede externa no
   código.
 
-<img src="relatorio_media/media/image1.png"
-alt="Figura 1 – Arquitetura da aplicação nas versões STA e AP" />
+<img src="relatorio_media/media/image2.png"
+alt="Figura 2 – Arquitetura da aplicação" />
 
-*Figura 1 – Arquitetura da aplicação nos modos estação (STA) e ponto de
+*Figura 2 – Arquitetura da aplicação nos modos estação (STA) e ponto de
 acesso (AP).*
 
-Nos dois modos, o servidor, os comandos e a página são idênticos. Muda
-apenas a forma de entrar na rede.
+Uma terceira versão, a **mDNS**, é a versão principal com um acréscimo.
+Depois de conectar ao roteador, o ESP32 anuncia na rede o nome
+esp32-led.local usando multicast DNS (endereço 224.0.0.251, porta 5353).
+Quando o navegador pede esse nome, a placa responde com o próprio IP, e
+não é preciso consultar o Monitor Serial. Funciona no Windows 10 e 11,
+no macOS, no iOS e no Linux; no Android, depende da versão do sistema e
+do fabricante.
+
+Em todas as versões, o servidor, os comandos e a página são idênticos.
+Muda apenas a forma de entrar na rede.
 
 ### 2.4 Funcionamento do programa
 
@@ -102,7 +123,8 @@ O programa tem duas etapas, conforme o pseudocódigo:
 
 1.  **Configuração (setup)**: inicia a serial em 115200 bps, configura o
     GPIO 2 como saída, conecta ao Wi-Fi (ou cria a rede, na versão AP),
-    exibe o IP e inicia o servidor.
+    exibe o IP, anuncia o nome esp32-led.local (na versão mDNS) e inicia
+    o servidor.
 
 2.  **Controle remoto (loop)**: verifica se há um cliente. Se houver, lê
     a requisição caractere por caractere e monta a linha atual. Se a
@@ -126,6 +148,11 @@ como necessárias no roteiro:
 
 - resposta 404 para /favicon.ico, pedido automático do navegador que não
   precisa da página inteira.
+
+<!-- -->
+
+- acesso pelo nome esp32-led.local na versão mDNS, com o anúncio refeito
+  automaticamente após uma queda do Wi-Fi.
 
 ### 2.5 Metodologia de desenvolvimento e teste
 
@@ -153,13 +180,13 @@ idêntica.
 
 ### 3.1 Página de controle
 
-A Figura 2 mostra a página em um celular em três momentos: ao abrir o
+A Figura 3 mostra a página em um celular em três momentos: ao abrir o
 endereço, depois de tocar em Ligar e depois de tocar em Desligar.
 
-<img src="relatorio_media/media/image2.png"
+<img src="relatorio_media/media/image3.png"
 alt="Página de controle no celular em três estados" />
 
-*Figura 2 – Página de controle no celular: (a) estado inicial, (b) após
+*Figura 3 – Página de controle no celular: (a) estado inicial, (b) após
 GET /H, (c) após GET /L.*
 
 Cada elemento da página tem uma função:
@@ -191,25 +218,25 @@ Na versão principal, o endereço é o IP exibido no Monitor Serial.
 ### 3.2 Página no computador
 
 No computador, a página mantém a mesma coluna estreita e centralizada,
-sem elementos extras (Figura 3).
+sem elementos extras (Figura 4).
 
-<img src="relatorio_media/media/image3.png"
+<img src="relatorio_media/media/image4.png"
 alt="Página de controle no computador com o LED ligado" />
 
-*Figura 3 – Página de controle no navegador do computador, com o LED
+*Figura 4 – Página de controle no navegador do computador, com o LED
 ligado.*
 
 ### 3.3 Monitor Serial
 
-A Figura 4 mostra a saída do simulador, que faz o papel do Monitor
+A Figura 5 mostra a saída do simulador, que faz o papel do Monitor
 Serial. Primeiro aparecem a configuração do GPIO 2, a criação da rede e
 o IP. Depois aparece a requisição completa enviada pelo navegador ao
 tocar em Ligar.
 
-<img src="relatorio_media/media/image4.png"
+<img src="relatorio_media/media/image5.png"
 alt="Saída do Monitor Serial simulado" />
 
-*Figura 4 – Saída do Monitor Serial (simulado) na inicialização e
+*Figura 5 – Saída do Monitor Serial (simulado) na inicialização e
 durante uma requisição GET /H.*
 
 A linha "GPIO 2 = HIGH" aparece no meio da primeira linha da requisição,
@@ -238,6 +265,25 @@ estado antigo do LED guardado em cache. Esses cabeçalhos não existiam no
 programa original. O pedido automático GET /favicon.ico recebeu 404 Not
 Found e não alterou o LED.
 
+### 3.5 Versão mDNS
+
+Na versão mDNS, a página abriu pelo endereço esp32-led.local, sem uso do
+IP. O cabeçalho da página passa a exibir o nome em vez do número (Figura
+6, à esquerda).
+
+<img src="relatorio_media/media/image6.png"
+alt="Versão mDNS: página e Monitor Serial" />
+
+*Figura 6 – Versão mDNS no simulador: página com o nome esp32-led.local
+no cabeçalho e saída do Monitor Serial com a linha "mDNS ativo".*
+
+No simulador, o anúncio foi feito com a biblioteca zeroconf do Python,
+que reproduz o MDNS.begin() do ESP32. Uma consulta mDNS feita por outro
+programa na rede encontrou o serviço esp32-led.local apontando para o IP
+do computador, na porta 8080. Isso confirma que o nome é anunciado na
+rede, e não só exibido na tela. O código para a placa foi compilado sem
+erros; o teste com o ESP32 físico deve confirmar o acesso pelo celular.
+
 ## 4. Conclusão
 
 O objetivo foi atingido: o ESP32 funcionou como servidor web e permitiu
@@ -250,9 +296,10 @@ O trabalho também corrigiu os pontos fracos apontados no programa
 original. A resposta passou a ter cabeçalhos HTTP completos, e os tempos
 limite impedem que o ESP32 trave esperando o Wi-Fi ou um cliente. A
 interface de links de texto foi substituída por uma página com botões e
-o estado atual do LED. A versão AP mostrou que o mesmo servidor funciona
-sem roteador, com o ESP32 criando a própria rede. O simulador em Python
-permitiu testar a lógica antes de gravar a placa.
+o estado atual do LED. A versão mDNS dispensou a consulta do IP: a placa
+é acessada pelo nome esp32-led.local. A versão AP mostrou que o mesmo
+servidor funciona sem roteador, com o ESP32 criando a própria rede. O
+simulador em Python permitiu testar a lógica antes de gravar a placa.
 
 A aplicação tem limitações:
 
@@ -268,6 +315,12 @@ A aplicação tem limitações:
 
 - **Comando por GET:** um link que altera o estado pode ser repetido sem
   querer ao recarregar a página.
+
+<!-- -->
+
+- **Nome .local:** não funciona em alguns aparelhos Android nem em redes
+  que bloqueiam multicast, comuns em escolas e redes de visitantes.
+  Nesses casos, o acesso volta a ser pelo IP.
 
 Como trabalhos futuros, sugere-se:
 
