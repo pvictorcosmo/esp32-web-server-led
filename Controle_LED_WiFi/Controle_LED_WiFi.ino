@@ -17,15 +17,18 @@
     - reconecta se o Wi-Fi cair
     - página com botões e estado atual do LED
 
-  Antes de gravar: troque NOME_DA_REDE e SENHA_DA_REDE.
+  Configurado para o simulador Wokwi (rede Wokwi-GUEST).
+  Para gravar na placa: troque ssid e password pela sua rede.
   A rede precisa ser 2,4 GHz (o ESP32 não conecta em 5 GHz).
 */
 
 #include <WiFi.h>
 
 // ---------- declaração de recursos ----------
-const char* ssid     = "NOME_DA_REDE";
-const char* password = "SENHA_DA_REDE";
+// Rede do simulador Wokwi (aberta, sem senha). Para a placa de verdade,
+// troque pelo nome e senha da sua rede 2,4 GHz e NAO envie para o GitHub.
+const char* ssid     = "Wokwi-GUEST";
+const char* password = "";
 
 const int PINO_LED = 2;
 const unsigned long TIMEOUT_WIFI_MS    = 20000;  // espera máxima por tentativa de conexão

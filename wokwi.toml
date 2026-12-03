@@ -1,0 +1,9 @@
+[wokwi]
+version = 1
+firmware = 'Controle_LED_WiFi/build/esp32.esp32.esp32/Controle_LED_WiFi.ino.bin'
+elf = 'Controle_LED_WiFi/build/esp32.esp32.esp32/Controle_LED_WiFi.ino.elf'
+
+# Abre a página do ESP32 simulado em http://localhost:8180/
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"

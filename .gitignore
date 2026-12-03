@@ -1,5 +1,5 @@
-__pycache__/
-*.pyc
-.vscode/
-build/
+*.map
 .DS_Store
+.vscode/
+# nunca versionar credenciais
+secrets.h
