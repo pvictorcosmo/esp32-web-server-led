@@ -59,7 +59,11 @@ na trilha GND, ligada ao GND do ESP32.
 
 ## Fotos e vídeos
 
-Em [`docs/fotos/`](docs/fotos/).
+- [Demonstração no Wokwi (vídeo, 32 s)](docs/fotos/demonstracao_wokwi.mp4): o
+  simulador conecta ao `Wokwi-GUEST`, a página abre em `localhost:8180` e o LED
+  acende e apaga pelos botões Ligar e Desligar.
+
+Mais fotos e vídeos ficam em [`docs/fotos/`](docs/fotos/).
 
 ## Como funciona
 
